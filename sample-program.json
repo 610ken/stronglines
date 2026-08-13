@@ -1,0 +1,41 @@
+{
+  "name": "Lower-Biased Recomp — Block 1",
+  "weeks": 8,
+  "notes": "Glute/leg focus, upper slimming. No back squat (goblet sub). RPE-based.",
+  "measureSites": ["Waist","Hips","Glutes","L Thigh","R Thigh","L Arm","R Arm"],
+  "days": [
+    { "name": "Lower A", "focus": "Glute-focused", "exercises": [
+      { "name": "Goblet Squat", "sets": 3, "reps": "8–10", "rpe": "7–8" },
+      { "name": "Hip Thrust", "sets": 4, "reps": "8–12", "rpe": "8" },
+      { "name": "Romanian Deadlift", "sets": 3, "reps": "8–10", "rpe": "7–8" },
+      { "name": "Walking Lunge", "sets": 3, "reps": "10–12 ea", "rpe": "8" },
+      { "name": "Cable Kickback", "sets": 3, "reps": "12–15", "rpe": "9" }
+    ]},
+    { "name": "Upper", "focus": "Slimming / tone", "exercises": [
+      { "name": "DB Shoulder Press", "sets": 3, "reps": "10–12", "rpe": "8" },
+      { "name": "Lat Pulldown (cable)", "sets": 3, "reps": "10–12", "rpe": "8" },
+      { "name": "DB Lateral Raise", "sets": 3, "reps": "12–15", "rpe": "9" },
+      { "name": "Triceps Pushdown", "sets": 3, "reps": "12–15", "rpe": "9" }
+    ]},
+    { "name": "Lower B", "focus": "Quad + glute", "exercises": [
+      { "name": "Bulgarian Split Squat", "sets": 3, "reps": "8–10 ea", "rpe": "8" },
+      { "name": "Hip Thrust", "sets": 3, "reps": "10–12", "rpe": "8" },
+      { "name": "Leg Curl (cable roller)", "sets": 3, "reps": "12–15", "rpe": "9" },
+      { "name": "Glute Bridge (DB)", "sets": 3, "reps": "12–15", "rpe": "9" },
+      { "name": "Standing Calf Raise", "sets": 4, "reps": "12–15", "rpe": "9" }
+    ]},
+    { "name": "Lower C", "focus": "Posterior chain", "exercises": [
+      { "name": "Romanian Deadlift", "sets": 4, "reps": "8–10", "rpe": "8" },
+      { "name": "Hip Thrust", "sets": 3, "reps": "8–10", "rpe": "8" },
+      { "name": "Reverse Lunge", "sets": 3, "reps": "10–12 ea", "rpe": "8" },
+      { "name": "Cable Pull-Through", "sets": 3, "reps": "12–15", "rpe": "9" }
+    ]},
+    { "name": "Upper + Core", "focus": "Tone + core", "exercises": [
+      { "name": "Incline DB Press", "sets": 3, "reps": "10–12", "rpe": "8" },
+      { "name": "Seated Cable Row", "sets": 3, "reps": "10–12", "rpe": "8" },
+      { "name": "DB Lateral Raise", "sets": 3, "reps": "12–15", "rpe": "9" },
+      { "name": "Cable Woodchop", "sets": 3, "reps": "12 ea", "rpe": "8" },
+      { "name": "Plank", "sets": 3, "reps": "30–45s", "rpe": "—" }
+    ]}
+  ]
+}
