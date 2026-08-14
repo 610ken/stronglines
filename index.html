@@ -311,12 +311,16 @@ function programWeekInfo(refKey){
   return { week, pct, diffDays };
 }
 // find the most recent logged set for an exercise BEFORE a given date (for the "last time" hint)
+// Extract the YYYY-MM-DD date from a log key (which is `date__dayId` or legacy `date`).
+function keyDate(k){ return (k||"").split("__")[0]; }
 function lastPerformance(exName, beforeDate){
-  const keys = Object.keys(state.logs).filter(k=>!beforeDate || k<beforeDate).sort().reverse();
+  // most recent set for this exercise strictly before beforeDate (by calendar date)
+  const keys = Object.keys(state.logs).filter(k=> !beforeDate || keyDate(k)<beforeDate)
+    .sort((a,b)=> keyDate(a)<keyDate(b)?1:-1);
   for(const k of keys){
     const sess = state.logs[k];
     const ex = (sess.exercises||[]).find(e=>e.name===exName);
-    if(ex){ const done = ex.sets.filter(s=>s.w||s.r); if(done.length) return { date:k, sets:done }; }
+    if(ex){ const done = ex.sets.filter(s=>s.w||s.r); if(done.length) return { date:keyDate(k), sets:done }; }
   }
   return null;
 }
@@ -329,14 +333,14 @@ function e1rm(w,r){ w=+w||0; r=+r||0; if(!w||!r) return 0; return w*(1+r/30); }
 function computePR(exName){
   let maxW=0, maxWReps=0, maxWDate=null;
   let bestE=0, bestEW=0, bestER=0, bestEDate=null;
-  Object.keys(state.logs).sort().forEach(k=>{
+  Object.keys(state.logs).sort((a,b)=>keyDate(a)<keyDate(b)?-1:1).forEach(k=>{
     const ex=(state.logs[k].exercises||[]).find(e=>e.name===exName);
     if(!ex) return;
     ex.sets.forEach(s=>{
       const w=+s.w||0, r=+s.r||0;
-      if(w>maxW){ maxW=w; maxWReps=r; maxWDate=k; }
+      if(w>maxW){ maxW=w; maxWReps=r; maxWDate=keyDate(k); }
       const e=e1rm(w,r);
-      if(e>bestE){ bestE=e; bestEW=w; bestER=r; bestEDate=k; }
+      if(e>bestE){ bestE=e; bestEW=w; bestER=r; bestEDate=keyDate(k); }
     });
   });
   if(maxW<=0 && bestE<=0) return null;
@@ -348,11 +352,10 @@ function recomputeAllPRs(){
   const out={}; names.forEach(n=>{ const pr=computePR(n); if(pr) out[n]=pr; });
   state.prs=out; store.set("prs",out);
 }
-// Given a single set, is it a PR against the record EXCLUDING the current viewDate's own entry?
-// We compute "prior best" from all logs before viewDate to flag new PRs live.
+// prior best from all logs strictly before beforeDate (by calendar date), to flag live PRs
 function priorBest(exName, beforeDate){
   let maxW=0, bestE=0;
-  Object.keys(state.logs).filter(k=>k<beforeDate).forEach(k=>{
+  Object.keys(state.logs).filter(k=>keyDate(k)<beforeDate).forEach(k=>{
     const ex=(state.logs[k].exercises||[]).find(e=>e.name===exName);
     if(!ex) return;
     ex.sets.forEach(s=>{ const w=+s.w||0; if(w>maxW)maxW=w; const e=e1rm(s.w,s.r); if(e>bestE)bestE=e; });
@@ -426,8 +429,15 @@ function renderToday(){
   wrap.append(strip);
 
   const day = p.days.find(d=>d.id===state.selectedDayId) || p.days[0];
-  let sess = state.logs[dateK];
-  if(!sess || sess.dayId!==day.id){ sess = scaffoldSession(day, dateK); }
+  // Sessions are keyed by date AND day, so logging different days (even same date)
+  // never collides, and re-rendering never wipes a saved session.
+  const logKey = `${dateK}__${day.id}`;
+  let sess = state.logs[logKey];
+  // Migration/compat: an older session may be stored under the bare date key.
+  if(!sess && state.logs[dateK] && state.logs[dateK].dayId===day.id){
+    sess = state.logs[dateK]; state.logs[logKey]=sess; delete state.logs[dateK];
+  }
+  if(!sess){ sess = scaffoldSession(day, dateK); }   // fresh only when truly none exists
 
   day.exercises.forEach((pex,exIdx)=>{
     const ex = sess.exercises[exIdx] || { name:pex.name, sets:[] };
@@ -483,7 +493,7 @@ function renderToday(){
     addBtn.onclick=()=>{ ex.sets.push({w:"",r:"",rpe:"",done:false}); commit(); drawSets(); };
     grid.append(addBtn);
     function commit(rerenderPill){
-      state.logs[dateK]=sess; recomputeAllPRs(); persist();
+      state.logs[logKey]=sess; recomputeAllPRs(); persist();
       if(rerenderPill){ head.querySelector(".pill").textContent = `${ex.sets.filter(s=>s.done).length}/${pex.sets}`; }
     }
     drawSets();
@@ -506,7 +516,10 @@ function renderToday(){
     wrap.append(card);
   });
 
-  state.logs[dateK]=sess; persist();
+  // Persist at end of render ONLY if the session actually has data — never write a
+  // blank scaffold (that used to overwrite real logs). Blank days stay unsaved.
+  const hasData = sess.exercises && sess.exercises.some(e=>e.sets.some(x=>x.w||x.r||x.done));
+  if(hasData){ state.logs[logKey]=sess; persist(); }
   return wrap;
 }
 function scaffoldSession(day, dateK){
@@ -519,7 +532,7 @@ function scaffoldSession(day, dateK){
 function renderHistory(){
   const wrap = el(`<div></div>`);
   wrap.append(el(`<h2 class="sec">History</h2>`));
-  const keys = Object.keys(state.logs).sort().reverse();
+  const keys = Object.keys(state.logs).sort((a,b)=>keyDate(a)<keyDate(b)?1:-1);
   const real = keys.filter(k=>{ const s=state.logs[k]; return s.exercises && s.exercises.some(e=>e.sets.some(x=>x.w||x.r)); });
   if(!real.length){ wrap.append(el(`<div class="empty">No sessions logged yet. Head to Today and start your first workout.</div>`)); return wrap; }
   real.forEach(k=>{
@@ -531,7 +544,7 @@ function renderHistory(){
     const card = el(`<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:baseline">
         <div style="font-family:var(--font-display);font-weight:700;font-size:20px">${esc(s.dayName||"Session")}</div>
-        <div class="muted" style="font-size:13px">${fmtDay(k)}</div>
+        <div class="muted" style="font-size:13px">${fmtDay(keyDate(k))}</div>
       </div>
       <div class="prog-meta"><span class="pill">Volume ${vol.toLocaleString()} lb</span><span class="pill">${s.exercises.filter(e=>e.sets.some(x=>x.w||x.r)).length} lifts</span></div>
       <div style="margin-top:8px">${exLines}</div>
@@ -653,10 +666,10 @@ function renderProgress(){
 
   // strength: top exercises by best set
   const exMap={};
-  Object.keys(state.logs).sort().forEach(k=>{
+  Object.keys(state.logs).sort((a,b)=>keyDate(a)<keyDate(b)?-1:1).forEach(k=>{
     const s=state.logs[k];
     (s.exercises||[]).forEach(e=>{ const best=e.sets.reduce((a,x)=>Math.max(a,(+x.w||0)),0);
-      if(best>0){ (exMap[e.name]=exMap[e.name]||[]).push({date:k,w:best}); } });
+      if(best>0){ (exMap[e.name]=exMap[e.name]||[]).push({date:keyDate(k),w:best}); } });
   });
   const exKeys=Object.keys(exMap).filter(k=>exMap[k].length>=2);
   if(exKeys.length){
@@ -713,13 +726,14 @@ function exportData(kind){
 function exportCSV(){
   const q=(s)=>{ s=String(s==null?"":s); return /[",\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s; };
   const rows=[["Date","Week","Day","Exercise","Set","Weight_lb","Reps","RPE","Est_1RM","Weight_PR","e1RM_PR","Exercise_Note","Session_Focus"]];
-  const keys=Object.keys(state.logs).sort();
+  const keys=Object.keys(state.logs).sort((a,b)=>keyDate(a)<keyDate(b)?-1:1);
   keys.forEach(k=>{
     const sess=state.logs[k];
-    const wk=programWeekInfo(k).week;
+    const dt=keyDate(k);
+    const wk=programWeekInfo(dt).week;
     (sess.exercises||[]).forEach(ex=>{
       // prior bests strictly before this date for accurate PR flags
-      const prior=priorBest(ex.name,k);
+      const prior=priorBest(ex.name,dt);
       let runMaxW=prior.maxW, runBestE=prior.bestE;
       ex.sets.forEach((s,i)=>{
         if(!(s.w||s.r)) return;
@@ -727,7 +741,7 @@ function exportCSV(){
         const wPR = w>0 && w>runMaxW; const ePR = e>0 && e>runBestE+0.01;
         if(wPR) runMaxW=w; if(e>runBestE) runBestE=e;
         const note=(state.exNotes[ex.name]&&state.exNotes[ex.name].text)||"";
-        rows.push([k,wk,sess.dayName||"",ex.name,i+1,s.w||"",s.r||"",s.rpe||"",e?Math.round(e):"",wPR?"PR":"",ePR?"PR":"",note,sess.dayId?(state.program.days.find(d=>d.id===sess.dayId)||{}).focus||"":""]);
+        rows.push([dt,wk,sess.dayName||"",ex.name,i+1,s.w||"",s.r||"",s.rpe||"",e?Math.round(e):"",wPR?"PR":"",ePR?"PR":"",note,sess.dayId?(state.program.days.find(d=>d.id===sess.dayId)||{}).focus||"":""]);
       });
     });
   });

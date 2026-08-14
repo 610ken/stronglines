@@ -1,6 +1,6 @@
 // Strong Lines service worker.
 // Bump CACHE on every deploy so installed copies pull the update.
-const CACHE = "strong-lines-v2";
+const CACHE = "strong-lines-v3";
 
 const CORE = [
   "./",
